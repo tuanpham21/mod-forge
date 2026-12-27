@@ -1,117 +1,6 @@
 import fs from 'node:fs/promises';
 import { win32 as path } from 'node:path';
-
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
-
-export function validateLlmBaseUrl(raw) {
-  const trimmed = String(raw || '').trim().replace(/\/+$/, '');
-  if (!trimmed) return { ok: true, baseUrl: '', isLoopback: false };
-  let u;
-  try {
-    u = new URL(trimmed);
-  } catch {
-    return { ok: false, error: 'Địa chỉ API LLM không đúng định dạng URL.' };
-  }
-  const host = u.hostname.toLowerCase();
-  const isLoopback = LOOPBACK_HOSTS.has(host);
-  if (u.protocol === 'https:') {
-    if (/^(?:169\.254\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host)) {
-      return { ok: false, error: 'Không cho phép gọi địa chỉ mạng nội bộ qua HTTPS tùy ý.' };
-    }
-    return { ok: true, baseUrl: trimmed, isLoopback };
-  }
-  if (u.protocol === 'http:' && isLoopback) {
-    return { ok: true, baseUrl: trimmed, isLoopback: true };
-  }
-  return { ok: false, error: 'Chỉ chấp nhận http://127.0.0.1 (hoặc localhost) cho LLM nội bộ, hoặc https:// cho dịch vụ đám mây.' };
-}
-
-function stripThinking(text) {
-  return String(text || '')
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .trim();
-}
-
-function authHeaders(apiKey) {
-  const headers = { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'ModForge-Local/2.3' };
-  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-  return headers;
-}
-
-export async function checkLlmStatus({ baseUrl = '', model = '', apiKey = '' } = {}) {
-  const checked = validateLlmBaseUrl(baseUrl);
-  if (!checked.ok) {
-    return { configured: Boolean(baseUrl), available: false, baseUrl: '', model: '', models: [], error: checked.error };
-  }
-  if (!checked.baseUrl) {
-    return { configured: false, available: false, baseUrl: '', model: '', models: [], error: null };
-  }
-  try {
-    const res = await fetch(`${checked.baseUrl}/models`, {
-      method: 'GET',
-      headers: authHeaders(apiKey),
-      signal: AbortSignal.timeout(2000),
-      redirect: apiKey ? 'error' : 'follow',
-    });
-    if (!res.ok) {
-      return { configured: true, available: false, baseUrl: checked.baseUrl, model: model || '', models: [], error: `HTTP ${res.status}` };
-    }
-    const json = await res.json().catch(() => null);
-    const models = (Array.isArray(json?.data) ? json.data : [])
-      .map(m => m?.id || m?.name)
-      .filter(Boolean)
-      .slice(0, 30);
-    const chosen = model || models[0] || '';
-    return { configured: true, available: true, baseUrl: checked.baseUrl, model: chosen, models, error: null };
-  } catch (err) {
-    return {
-      configured: true,
-      available: false,
-      baseUrl: checked.baseUrl,
-      model: model || '',
-      models: [],
-      error: err?.name === 'TimeoutError' ? 'Hết thời gian chờ kết nối LLM.' : 'Không kết nối được máy chủ LLM.',
-    };
-  }
-}
-
-export async function chatCompletion({ baseUrl = '', model = '', apiKey = '', messages = [], maxTokens = 900, temperature = 0.25 } = {}) {
-  const checked = validateLlmBaseUrl(baseUrl);
-  if (!checked.ok || !checked.baseUrl) {
-    throw new Error(checked.error || 'Chưa cấu hình máy chủ LLM. Hãy mở Cài đặt → Trợ lý AI để kết nối.');
-  }
-  let targetModel = String(model || '').trim();
-  if (!targetModel) {
-    const st = await checkLlmStatus({ baseUrl: checked.baseUrl, apiKey });
-    targetModel = st.model;
-  }
-  if (!targetModel) {
-    throw new Error('Không xác định được tên model LLM. Hãy nhập tên model trong Cài đặt.');
-  }
-  const payload = {
-    model: targetModel,
-    messages,
-    max_tokens: maxTokens,
-    temperature,
-    ...(checked.isLoopback ? { chat_template_kwargs: { enable_thinking: false } } : {}),
-  };
-  const res = await fetch(`${checked.baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: authHeaders(apiKey),
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(45_000),
-    redirect: apiKey ? 'error' : 'follow',
-  });
-  if (!res.ok) {
-    const errBody = await res.text().catch(() => '');
-    throw new Error(`LLM trả về HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 160)}` : ''}`);
-  }
-  const json = await res.json();
-  const msg = json?.choices?.[0]?.message;
-  const text = stripThinking(msg?.content || msg?.reasoning_content || '');
-  if (!text) throw new Error('LLM không trả về nội dung.');
-  return { ok: true, text, model: json?.model || targetModel, usage: json?.usage || null };
-}
+import { createLlmAdapter } from './adapter.mjs';
 
 export function buildGameContextSnapshot({ gameEntry, liveScan, slots, manifest }) {
   const renderNorm = String(gameEntry?.renderExeRel || '').replaceAll('/', '\\').toLowerCase();
@@ -135,7 +24,7 @@ export function buildGameContextSnapshot({ gameEntry, liveScan, slots, manifest 
 }
 
 const BASE_SYSTEM = [
-  'Bạn là trợ lý kỹ thuật mod game PC chạy cục bộ bên trong ứng dụng ModForge.',
+  'Bạn là trợ lý kỹ thuật mod game PC chạy bên trong ứng dụng ModForge.',
   'NGUYÊN TẮC BẮT BUỘC:',
   '1. TUYỆT ĐỐI KHÔNG tiết lộ cốt truyện (zero spoilers) của bất kỳ game nào.',
   '2. Trả lời bằng tiếng Việt ngắn gọn, rõ ràng, thực dụng: dùng mục tiêu đề ngắn và gạch đầu dòng "- ", KHÔNG dùng bảng Markdown dạng "|---|" và không lạm dụng emoji.',
@@ -155,8 +44,7 @@ export async function adviseMods({ llmConfig, gameEntry, liveScan, slots, manife
     topMods ? `\n=== DANH SÁCH MOD HIỆN CÓ TRONG KHO ===\n${topMods}` : '',
     `\n=== CÂU HỎI CỦA NGƯỜI CHƠI ===\n${String(userPrompt || '').slice(0, 1200)}`,
   ].join('\n');
-  return chatCompletion({
-    ...llmConfig,
+  return createLlmAdapter(llmConfig).complete({
     messages: [
       { role: 'system', content: BASE_SYSTEM },
       { role: 'user', content: prompt },
@@ -179,8 +67,7 @@ export async function summarizeMod({ llmConfig, gameEntry, liveScan, slots, modI
     `Mô tả gốc: ${String(modItem.summary || '').slice(0, 1500)}`,
     '\nHãy trả lời ngắn gọn đúng 3 gạch đầu dòng tiếng Việt: (1) Mod này làm gì (dịch dễ hiểu nếu là tiếng Anh/Trung), (2) Độ tương thích & rủi ro với bản EXE/khe DLL/driver trên máy này, (3) Yêu cầu đi kèm hoặc bước cần lưu ý nếu cài.',
   ].join('\n');
-  return chatCompletion({
-    ...llmConfig,
+  return createLlmAdapter(llmConfig).complete({
     messages: [
       { role: 'system', content: BASE_SYSTEM },
       { role: 'user', content: prompt },
@@ -228,8 +115,7 @@ export async function analyzeModPackage({ llmConfig, gameEntry, liveScan, slots,
     readmeExcerpts ? `\n=== TRÍCH ĐOẠN README / CONFIG TRONG GÓI ===\n${readmeExcerpts}` : '',
     '\nHãy tóm tắt gọn đúng 3 ý tiếng Việt: (1) Gói mod này thay đổi gì, (2) Có an toàn khi cài vào đường dẫn dự kiến trên máy này không (tuyệt đối tôn trọng Verdict BLOCK nếu có), (3) Sau khi cài người chơi cần bật/tắt tùy chọn gì trong game.',
   ].join('\n');
-  return chatCompletion({
-    ...llmConfig,
+  return createLlmAdapter(llmConfig).complete({
     messages: [
       { role: 'system', content: BASE_SYSTEM },
       { role: 'user', content: prompt },
@@ -293,8 +179,7 @@ export async function diagnoseIssue({ llmConfig, gameEntry, liveScan, slots, man
     `\n=== MÔ TẢ LỖI / MÃ LỖI TỪ NGƯỜI CHƠI ===\n${String(issueText || '').slice(0, 2500)}`,
     '\nHãy chẩn đoán ngắn gọn theo 3 mục tiếng Việt: (1) Nguyên nhân khả dĩ nhất dựa trên log/khe DLL/mod đã cài, (2) Bước khắc phục ngay trong ModForge (nên gỡ mod nào hoặc đổi thiết lập nào), (3) Cách kiểm chứng nhanh sau khi sửa.',
   ].join('\n');
-  return chatCompletion({
-    ...llmConfig,
+  return createLlmAdapter(llmConfig).complete({
     messages: [
       { role: 'system', content: BASE_SYSTEM },
       { role: 'user', content: prompt },

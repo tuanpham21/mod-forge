@@ -56,15 +56,19 @@ export async function readSettings(overrides) {
   const {
     theme = 'dark',
     nexusApiKey = '',
+    llmProvider = '',
     llmBaseUrl = '',
     llmModel = '',
     llmApiKey = '',
   } = await readJson(settingsFile(overrides)) || {};
+  const cleanBase = String(llmBaseUrl || '').trim();
+  const cleanProvider = String(llmProvider || '').trim().toLowerCase() || (cleanBase ? 'openai-compatible' : 'none');
   // Providers need the raw keys, but JSON and object spreads must never expose them.
   const out = {
     theme,
     hasNexusApiKey: Boolean(nexusApiKey),
-    llmBaseUrl: String(llmBaseUrl || '').trim(),
+    llmProvider: cleanProvider,
+    llmBaseUrl: cleanBase,
     llmModel: String(llmModel || '').trim(),
     hasLlmApiKey: Boolean(llmApiKey),
   };
@@ -81,6 +85,7 @@ export async function saveSettings(patch, overrides) {
     await writeJson(settingsFile(overrides), {
       theme: patch.theme ?? cur.theme,
       nexusApiKey: typeof patch.nexusApiKey === 'string' ? patch.nexusApiKey.trim() : cur.nexusApiKey,
+      llmProvider: typeof patch.llmProvider === 'string' ? patch.llmProvider.trim().toLowerCase() : cur.llmProvider,
       llmBaseUrl: typeof patch.llmBaseUrl === 'string' ? patch.llmBaseUrl.trim() : cur.llmBaseUrl,
       llmModel: typeof patch.llmModel === 'string' ? patch.llmModel.trim() : cur.llmModel,
       llmApiKey: typeof patch.llmApiKey === 'string' ? patch.llmApiKey.trim() : cur.llmApiKey,

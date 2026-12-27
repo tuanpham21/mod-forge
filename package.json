@@ -1,6 +1,6 @@
 {
   "name": "mod-forge",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Local-first native Windows PC game mod manager with live Nexus/GitHub storefront, direct in-app install, 10-DLL slot collision guard, SHA-256 rollback, and OpenAI-compatible LLM assistant.",
   "license": "MIT",
   "type": "module",

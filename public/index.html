@@ -235,16 +235,33 @@
       <p class="muted">Khóa chỉ lưu trên máy này. Với Nexus Free, bạn tải trực tiếp trong cửa sổ tích hợp.</p>
       <label id="clear-label" hidden><input type="checkbox" id="clear-key"> Xóa khóa Nexus đã lưu</label>
       <div class="settings-divider"></div>
-      <label for="llm-url">Địa chỉ API Trợ lý AI (chuẩn OpenAI-compatible)</label>
-      <input id="llm-url" type="url" autocomplete="off" spellcheck="false" placeholder="VD: http://127.0.0.1:18090/v1 hoặc http://127.0.0.1:11434/v1">
-      <label for="llm-model">Tên Model LLM (để trống để tự nhận)</label>
-      <input id="llm-model" type="text" autocomplete="off" spellcheck="false" placeholder="VD: qwen4-35b-a3b, llama3.1, gpt-4o-mini">
-      <label for="llm-key">Khóa API LLM (bỏ trống nếu dùng LLM chạy nội bộ)</label>
-      <input id="llm-key" type="password" autocomplete="off" spellcheck="false" placeholder="Để trống để giữ nguyên">
-      <label id="clear-llm-label" hidden><input type="checkbox" id="clear-llm-key"> Xóa khóa LLM đã lưu</label>
-      <div class="line">
-        <button type="button" id="test-llm"><span data-icon="spark"></span>Kiểm tra kết nối AI</button>
-        <span id="llm-test-status" class="muted"></span>
+      <label for="llm-provider">Trợ lý AI (LLM Service Adapter)</label>
+      <select id="llm-provider">
+        <option value="none">Tắt Trợ lý AI</option>
+        <option value="ollama">Ollama (Local)</option>
+        <option value="openai-compatible">OpenAI-compatible (Local / OpenRouter)</option>
+        <option value="openai">OpenAI</option>
+        <option value="anthropic">Anthropic Claude</option>
+        <option value="gemini">Google Gemini</option>
+      </select>
+      <div id="llm-fields" class="llm-fields">
+        <div id="llm-url-wrap" class="llm-field-group">
+          <label for="llm-url">Địa chỉ máy chủ LLM</label>
+          <input id="llm-url" type="url" autocomplete="off" spellcheck="false" placeholder="VD: http://127.0.0.1:11434 hoặc http://127.0.0.1:1234/v1">
+        </div>
+        <div class="llm-field-group">
+          <label for="llm-model">Tên Model (để trống để tự nhận mặc định)</label>
+          <input id="llm-model" type="text" autocomplete="off" spellcheck="false" placeholder="VD: llama3.1, gpt-4o-mini, gemini-2.5-flash">
+        </div>
+        <div id="llm-key-wrap" class="llm-field-group">
+          <label for="llm-key">Khóa API LLM <span id="llm-key-hint" class="muted">(bỏ trống nếu dùng local)</span></label>
+          <input id="llm-key" type="password" autocomplete="off" spellcheck="false" placeholder="Để trống để giữ nguyên">
+          <label id="clear-llm-label" hidden><input type="checkbox" id="clear-llm-key"> Xóa khóa LLM đã lưu</label>
+        </div>
+        <div class="line">
+          <button type="button" id="test-llm"><span data-icon="spark"></span>Kiểm tra kết nối AI</button>
+          <span id="llm-test-status" class="muted"></span>
+        </div>
       </div>
       <div class="settings-divider"></div>
       <label for="scheme">Giao diện</label>

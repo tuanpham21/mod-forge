@@ -162,18 +162,68 @@ function renderHealth() {
 const settings = byId('settings-dialog');
 const keyInput = byId('api-key');
 const clearKey = byId('clear-key');
+const llmProviderSelect = byId('llm-provider');
 const llmUrlInput = byId('llm-url');
 const llmModelInput = byId('llm-model');
 const llmKeyInput = byId('llm-key');
 const clearLlmKey = byId('clear-llm-key');
+const DEFAULT_LLM_PROVIDERS = [
+  { id: 'none', label: 'Tắt Trợ lý AI', defaultBaseUrl: '', defaultModel: '', requiresKey: false, needsBaseUrl: false },
+  { id: 'ollama', label: 'Ollama (Local)', defaultBaseUrl: 'http://127.0.0.1:11434', defaultModel: '', requiresKey: false, needsBaseUrl: true },
+  { id: 'openai-compatible', label: 'OpenAI-compatible (Local / OpenRouter)', defaultBaseUrl: 'http://127.0.0.1:1234/v1', defaultModel: '', requiresKey: false, needsBaseUrl: true },
+  { id: 'openai', label: 'OpenAI', defaultBaseUrl: 'https://api.openai.com/v1', defaultModel: 'gpt-4o-mini', requiresKey: true, needsBaseUrl: false },
+  { id: 'anthropic', label: 'Anthropic Claude', defaultBaseUrl: 'https://api.anthropic.com', defaultModel: 'claude-3-5-haiku-latest', requiresKey: true, needsBaseUrl: false },
+  { id: 'gemini', label: 'Google Gemini', defaultBaseUrl: 'https://generativelanguage.googleapis.com', defaultModel: 'gemini-2.5-flash', requiresKey: true, needsBaseUrl: false },
+];
+const providerMeta = id => (health.llmProviders || DEFAULT_LLM_PROVIDERS).find(p => p.id === id) || DEFAULT_LLM_PROVIDERS[0];
+
+function syncProviderOptions() {
+  const list = health.llmProviders?.length ? health.llmProviders : DEFAULT_LLM_PROVIDERS;
+  const current = llmProviderSelect.value;
+  llmProviderSelect.replaceChildren(...list.map(p => new Option(p.label, p.id)));
+  if (list.some(p => p.id === current)) llmProviderSelect.value = current;
+}
+
+function syncLlmFieldVisibility(isProviderChange = false) {
+  const savedProv = health.llmProvider || (health.llmBaseUrl ? 'openai-compatible' : 'none');
+  const meta = providerMeta(llmProviderSelect.value);
+  const enabled = meta.id !== 'none';
+  byId('llm-fields').hidden = !enabled;
+  byId('llm-url-wrap').hidden = !meta.needsBaseUrl;
+  byId('llm-key-hint').textContent = meta.requiresKey ? '(bắt buộc với dịch vụ đám mây)' : '(bỏ trống nếu dùng local)';
+  llmModelInput.placeholder = meta.defaultModel ? `Mặc định: ${meta.defaultModel}` : 'Để trống để tự nhận model đầu tiên';
+  llmUrlInput.placeholder = meta.defaultBaseUrl ? `VD: ${meta.defaultBaseUrl}` : '';
+  llmKeyInput.placeholder = (health.hasLlmApiKey && meta.id === savedProv)
+    ? 'Để trống để giữ nguyên khóa đã lưu'
+    : (meta.requiresKey ? 'Nhập khóa API…' : 'Không bắt buộc với LLM nội bộ');
+  if (isProviderChange) {
+    if (meta.id === savedProv) {
+      llmUrlInput.value = health.llmBaseUrl || meta.defaultBaseUrl || '';
+      llmModelInput.value = health.llmModel || meta.defaultModel || '';
+    } else {
+      llmUrlInput.value = meta.needsBaseUrl ? meta.defaultBaseUrl : '';
+      llmModelInput.value = meta.defaultModel || '';
+    }
+  }
+}
+
+llmProviderSelect.onchange = () => {
+  byId('llm-test-status').textContent = '';
+  syncLlmFieldVisibility(true);
+};
+
 byId('settings').onclick = () => {
   byId('settings-error').textContent = '';
   byId('llm-test-status').textContent = '';
   byId('scheme').value = root.dataset.theme;
   byId('clear-label').hidden = !health.hasNexusApiKey;
+  syncProviderOptions();
+  const activeProv = health.llmProvider || (health.llmBaseUrl ? 'openai-compatible' : 'none');
+  llmProviderSelect.value = activeProv;
   llmUrlInput.value = health.llmBaseUrl || '';
   llmModelInput.value = health.llmModel || '';
   byId('clear-llm-label').hidden = !health.hasLlmApiKey;
+  syncLlmFieldVisibility(false);
   settings.showModal();
 };
 settings.addEventListener('close', () => {
@@ -190,6 +240,7 @@ byId('test-llm').onclick = async () => {
   st.textContent = 'Đang kiểm tra kết nối…';
   try {
     const res = await api('/api/ai/test', {
+      llmProvider: llmProviderSelect.value,
       llmBaseUrl: llmUrlInput.value.trim(),
       llmModel: llmModelInput.value.trim(),
       llmApiKey: llmKeyInput.value.trim(),
@@ -212,6 +263,7 @@ async function saveSettings(patch) {
     const result = await api('/api/system/settings', patch);
     health.hasNexusApiKey = result.hasNexusApiKey ?? health.hasNexusApiKey;
     health.hasLlmApiKey = result.hasLlmApiKey ?? health.hasLlmApiKey;
+    if (result.llmProvider !== undefined) health.llmProvider = result.llmProvider;
     if (result.llmBaseUrl !== undefined) health.llmBaseUrl = result.llmBaseUrl;
     if (result.llmModel !== undefined) health.llmModel = result.llmModel;
     if (result.llm !== undefined) health.llm = result.llm;
@@ -232,10 +284,13 @@ async function saveSettings(patch) {
 byId('theme').onclick = () => saveSettings({ theme: root.dataset.theme === 'dark' ? 'light' : 'dark' });
 byId('settings-form').onsubmit = event => {
   event.preventDefault();
+  const provider = llmProviderSelect.value;
+  const meta = providerMeta(provider);
   const patch = {
     theme: byId('scheme').value,
-    llmBaseUrl: llmUrlInput.value.trim(),
-    llmModel: llmModelInput.value.trim(),
+    llmProvider: provider,
+    llmBaseUrl: meta.needsBaseUrl ? llmUrlInput.value.trim() : meta.defaultBaseUrl,
+    llmModel: provider === 'none' ? '' : llmModelInput.value.trim(),
   };
   if (clearKey.checked || keyInput.value.trim()) patch.nexusApiKey = clearKey.checked ? '' : keyInput.value.trim();
   if (clearLlmKey.checked || llmKeyInput.value.trim()) patch.llmApiKey = clearLlmKey.checked ? '' : llmKeyInput.value.trim();

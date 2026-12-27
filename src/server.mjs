@@ -11,15 +11,20 @@ import { computeSlotMap, evaluateRecipeCompatibility } from "./core/slots.mjs";
 import { resolveGithubReleaseAsset, searchAllProviders, browseGameMods, getNexusPublicModFiles, resolveNexusDownloadLink } from "./core/providers.mjs";
 import { planCustomInstall } from "./core/smart-installer.mjs";
 import {
+  LLM_PROVIDERS,
+  VALID_LLM_PROVIDERS,
   validateLlmBaseUrl,
+  resolveLlmConfig,
   checkLlmStatus,
+} from "./core/ai/adapter.mjs";
+import {
   adviseMods,
   summarizeMod,
   extractReadmeExcerpts,
   analyzeModPackage,
   collectRecentGameLogs,
   diagnoseIssue,
-} from "./core/llm.mjs";
+} from "./core/ai/mod-advisor.mjs";
 import { getGhdStatus, downloadViaGhd, safeExtractArchive } from "./core/ghd.mjs";
 import { inspectBinarySafety } from "./core/security.mjs";
 import {
@@ -293,25 +298,24 @@ export function createAppServer(options = {}) {
           readSettings(overrides),
           ensureScan(false),
         ]);
-        const llm = await checkLlmStatus({
-          baseUrl: settings?.llmBaseUrl,
-          model: settings?.llmModel,
-          apiKey: settings?.llmApiKey,
-        });
+        const llmCfg = resolveLlmConfig(settings);
+        const llm = await checkLlmStatus(llmCfg);
         const vp = getVaultPaths(overrides);
         sendJson(res, 200, {
           ok: true,
-          version: "2.3.0",
+          version: "2.4.0",
           host: allScan.host || os.hostname(),
           ghd,
           llm,
+          llmProviders: LLM_PROVIDERS,
           vaultRoot: vp.vaultRoot,
           gamesRoot: vp.gamesRoot,
           savesBackupRoot: vp.savesBackupRoot,
           hasNexusApiKey: Boolean(settings?.nexusApiKey),
           hasLlmApiKey: Boolean(settings?.llmApiKey),
-          llmBaseUrl: settings?.llmBaseUrl || "",
-          llmModel: settings?.llmModel || "",
+          llmProvider: llmCfg.provider,
+          llmBaseUrl: llmCfg.baseUrl || "",
+          llmModel: llmCfg.model || "",
           theme: settings?.theme || "dark",
           gpus: allScan.gpus || [],
           drsProfiles: allScan.drsProfiles || {},
@@ -888,10 +892,13 @@ export function createAppServer(options = {}) {
       if (method === "POST" && pathname === "/api/ai/test") {
         const body = await readJsonBody(req);
         const settings = await readSettings(overrides);
+        const provider = typeof body.llmProvider === "string" && VALID_LLM_PROVIDERS.has(body.llmProvider.trim().toLowerCase())
+          ? body.llmProvider.trim().toLowerCase()
+          : resolveLlmConfig(settings).provider;
         const baseUrl = typeof body.llmBaseUrl === "string" ? body.llmBaseUrl.trim() : settings.llmBaseUrl;
         const model = typeof body.llmModel === "string" ? body.llmModel.trim() : settings.llmModel;
         const apiKey = typeof body.llmApiKey === "string" && body.llmApiKey.trim() ? body.llmApiKey.trim() : settings.llmApiKey;
-        const status = await checkLlmStatus({ baseUrl, model, apiKey });
+        const status = await checkLlmStatus({ provider, baseUrl, model, apiKey });
         sendJson(res, status.available ? 200 : 502, { ok: status.available, llm: status, error: status.error });
         return;
       }
@@ -917,7 +924,7 @@ export function createAppServer(options = {}) {
         const liveScan = allScan.games[entry.id];
         const slots = computeSlotMap(entry, liveScan, manifest);
         const result = await adviseMods({
-          llmConfig: { baseUrl: settings.llmBaseUrl, model: settings.llmModel, apiKey: settings.llmApiKey },
+          llmConfig: resolveLlmConfig(settings),
           gameEntry: entry,
           liveScan,
           slots,
@@ -945,7 +952,7 @@ export function createAppServer(options = {}) {
         const liveScan = allScan.games[entry.id];
         const slots = computeSlotMap(entry, liveScan, manifest);
         const result = await summarizeMod({
-          llmConfig: { baseUrl: settings.llmBaseUrl, model: settings.llmModel, apiKey: settings.llmApiKey },
+          llmConfig: resolveLlmConfig(settings),
           gameEntry: entry,
           liveScan,
           slots,
@@ -981,7 +988,7 @@ export function createAppServer(options = {}) {
         });
         const readmeExcerpts = await extractReadmeExcerpts(ingested.extractedFiles);
         const result = await analyzeModPackage({
-          llmConfig: { baseUrl: settings.llmBaseUrl, model: settings.llmModel, apiKey: settings.llmApiKey },
+          llmConfig: resolveLlmConfig(settings),
           gameEntry: entry,
           liveScan,
           slots,
@@ -1015,7 +1022,7 @@ export function createAppServer(options = {}) {
           ? await collectRecentGameLogs(liveScan.path, entry.renderExeRel)
           : "";
         const result = await diagnoseIssue({
-          llmConfig: { baseUrl: settings.llmBaseUrl, model: settings.llmModel, apiKey: settings.llmApiKey },
+          llmConfig: resolveLlmConfig(settings),
           gameEntry: entry,
           liveScan,
           slots,
@@ -1037,6 +1044,14 @@ export function createAppServer(options = {}) {
         if (typeof body.nexusApiKey === "string") {
           patch.nexusApiKey = body.nexusApiKey.trim();
         }
+        if (typeof body.llmProvider === "string") {
+          const p = body.llmProvider.trim().toLowerCase();
+          if (!VALID_LLM_PROVIDERS.has(p)) {
+            sendJson(res, 400, { ok: false, error: `Nhà cung cấp AI không hợp lệ: ${p}` });
+            return;
+          }
+          patch.llmProvider = p;
+        }
         if (typeof body.llmBaseUrl === "string") {
           const v = validateLlmBaseUrl(body.llmBaseUrl);
           if (!v.ok) {
@@ -1052,17 +1067,15 @@ export function createAppServer(options = {}) {
           patch.llmApiKey = body.llmApiKey.trim();
         }
         const saved = await saveSettings(patch, overrides);
-        const llm = await checkLlmStatus({
-          baseUrl: saved.llmBaseUrl,
-          model: saved.llmModel,
-          apiKey: saved.llmApiKey,
-        });
+        const llmCfg = resolveLlmConfig(saved);
+        const llm = await checkLlmStatus(llmCfg);
         sendJson(res, 200, {
           ok: true,
           theme: saved.theme || "dark",
           hasNexusApiKey: Boolean(saved.hasNexusApiKey),
-          llmBaseUrl: saved.llmBaseUrl || "",
-          llmModel: saved.llmModel || "",
+          llmProvider: llmCfg.provider,
+          llmBaseUrl: llmCfg.baseUrl || "",
+          llmModel: llmCfg.model || "",
           hasLlmApiKey: Boolean(saved.hasLlmApiKey),
           llm,
         });
