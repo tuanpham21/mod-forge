@@ -1,0 +1,8 @@
+node_modules/
+.visual-qa/
+.tmp/
+native/target/
+ModForge*.exe
+*.log
+.DS_Store
+Thumbs.db

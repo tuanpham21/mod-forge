@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <script>
+    try {
+      if (localStorage.getItem('modforge-theme') === 'light') document.documentElement.dataset.theme = 'light';
+    } catch {}
+  </script>
+  <title>ModForge</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true" fill="none" stroke-width="1.75">
+    <defs>
+      <path id="i-layers" d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+      <path id="i-scan" d="M3 9a9 9 0 0 1 15-4l3 4m0-6v6h-6m6 6a9 9 0 0 1-15 4l-3-4m0 6v-6h6"/>
+      <path id="i-settings" d="M3 6h4m4 0h10M3 18h10m4 0h4M3 12h12m4 0h2M7 4h4v4H7zM15 10h4v4h-4zM13 16h4v4h-4z"/>
+      <path id="i-sun" d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+      <path id="i-moon" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>
+      <path id="i-power" d="M12 2v9M6 5a9 9 0 1 0 12 0"/>
+      <path id="i-library" d="M4 4v16M9 4v16m5-15 5-1 3 15-5 1z"/>
+      <path id="i-search" d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/>
+      <path id="i-down" d="m6 9 6 6 6-6"/>
+      <path id="i-close" d="M6 6l12 12M6 18 18 6"/>
+      <path id="i-save" d="M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm3 0v6h9V3M7 21v-8h10v8"/>
+      <path id="i-undo" d="M4 4v6h6M4 10a9 9 0 1 1 1 8"/>
+      <path id="i-monitor" d="M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM8 21h8m-4-3v3"/>
+      <path id="i-chip" d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>
+      <path id="i-date" d="M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h3m4 0h3m-10 3h3"/>
+      <path id="i-safe" d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/>
+      <path id="i-warn" d="M10.5 4a1.7 1.7 0 0 1 3 0L22 19q.5 2-2 2H4q-2.5 0-2-2ZM12 10v4m0 3v.2"/>
+      <path id="i-block" d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM5 5l14 14"/>
+      <path id="i-installed" d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM7 12l3 3 7-7"/>
+      <path id="i-download" d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/>
+      <path id="i-open" d="M13 4h7v7m0-7L9 15m1-10H4v15h15v-6"/>
+      <path id="i-folder" d="M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2ZM2 11h20"/>
+      <path id="i-inbox" d="M2 13 6 4h12l4 9v7H2zM2 13h6l2 3h4l2-3h6"/>
+      <path id="i-star" d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9Z"/>
+      <path id="i-spark" d="m12 2.5 1.8 5.2L19 9.5l-5.2 1.8L12 16.5l-1.8-5.2L5 9.5l5.2-1.8Zm6.5 12 1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1Z"/>
+    </defs>
+  </svg>
+  <noscript>Hãy bật JavaScript rồi tải lại ModForge.</noscript>
+  <div class="layout">
+    <div id="rail-host">
+      <aside id="library" aria-labelledby="library-title">
+        <div class="rail-tools">
+          <div class="rail-brand">
+            <img class="brand-icon" src="/icon-192.png" alt="" width="24" height="24">
+            <div class="rail-brand-text">
+              <span class="rail-app-name">ModForge</span>
+              <h2 id="library-title">Thư viện <span class="count" id="game-count"></span></h2>
+            </div>
+            <button id="close-library" type="button" class="icon-button" aria-label="Đóng thư viện"><span data-icon="close"></span></button>
+          </div>
+          <label class="field"><span data-icon="search"></span><input type="search" id="game-filter" placeholder="Lọc nhanh game…" aria-label="Lọc theo tên game" autocomplete="off"></label>
+        </div>
+        <nav id="game-list" aria-label="Chọn game"></nav>
+        <footer id="scan-info">Đang đọc thư viện…</footer>
+      </aside>
+    </div>
+    <main>
+      <button id="choose-game" type="button" aria-haspopup="dialog"><span data-icon="library"></span><span id="current-name">Chọn game</span><span data-icon="down"></span></button>
+      <p id="loading" role="status">Đang đọc dữ liệu game…</p>
+      <div id="workspace" hidden>
+        <header class="game-header">
+          <img id="game-cover" class="hero-cover" src="" alt="" hidden>
+          <div class="hero-scrim" aria-hidden="true"></div>
+          <div class="hero-inner">
+            <div class="hero-info">
+              <h1 id="game-title"></h1>
+              <div id="game-meta" class="meta"></div>
+              <p id="game-note" class="hero-note"></p>
+            </div>
+            <div class="actions game-actions">
+              <button type="button" id="ai-assistant" class="hero-btn"><span data-icon="spark"></span>Trợ lý AI</button>
+              <button type="button" id="open-folder" class="hero-btn"><span data-icon="folder"></span>Mở thư mục</button>
+              <button type="button" id="backup" class="hero-btn" data-write><span data-icon="save"></span>Sao lưu Save</button>
+              <button type="button" id="rollback" class="hero-btn danger" data-write disabled><span data-icon="undo"></span>Hoàn tác gốc</button>
+            </div>
+          </div>
+        </header>
+        <div class="tabbar-shell">
+          <div role="tablist" aria-label="Quản lý game">
+            <button type="button" role="tab" id="tab-recipes" aria-controls="recipes" aria-selected="true"><span data-icon="layers"></span>Kho Mod &amp; Đề xuất</button>
+            <button type="button" role="tab" id="tab-search" aria-controls="search" aria-selected="false" tabindex="-1"><span data-icon="search"></span>Tìm Đa Nguồn</button>
+            <button type="button" role="tab" id="tab-system" aria-controls="system" aria-selected="false" tabindex="-1"><span data-icon="chip"></span>Khe DLL &amp; Hệ Thống</button>
+            <button type="button" role="tab" id="tab-installed" aria-controls="installed" aria-selected="false" tabindex="-1"><span data-icon="inbox"></span>Đã Cài, Save &amp; Hộp thư</button>
+          </div>
+        </div>
+        <div class="content-shell">
+          <section id="recipes" role="tabpanel" tabindex="0" aria-labelledby="tab-recipes">
+            <div class="panel">
+              <div id="recipe-list"></div>
+              <section id="catalog-section" class="catalog-section" aria-labelledby="catalog-title">
+                <div class="line catalog-head">
+                  <h2 id="catalog-title">Tất cả Mod khả dụng <span class="count" id="catalog-count">…</span></h2>
+                  <span id="catalog-status" class="muted catalog-status" role="status"></span>
+                </div>
+                <form id="catalog-controls" class="catalog-bar" role="search">
+                  <label class="field catalog-search"><span data-icon="search"></span><input type="search" id="catalog-query" placeholder="Lọc trong toàn bộ kho mod của game này…" aria-label="Lọc kho mod" autocomplete="off"></label>
+                  <select id="catalog-sort" aria-label="Sắp xếp mod">
+                    <option value="endorsements">Đề cử nhiều nhất</option>
+                    <option value="downloads">Tải nhiều nhất</option>
+                    <option value="updatedAt">Mới cập nhật</option>
+                    <option value="createdAt">Mới đăng</option>
+                  </select>
+                  <select id="catalog-source" aria-label="Nguồn mod">
+                    <option value="all">Nexus + GitHub</option>
+                    <option value="nexus">Chỉ Nexus Mods</option>
+                    <option value="github">Chỉ GitHub</option>
+                  </select>
+                  <label class="adult-toggle"><input type="checkbox" id="catalog-adult"><span>Hiện 18+</span></label>
+                </form>
+                <div id="catalog-grid" class="mod-grid"></div>
+                <div class="catalog-footer">
+                  <button type="button" id="catalog-more" hidden></button>
+                </div>
+              </section>
+            </div>
+          </section>
+          <section id="search" role="tabpanel" tabindex="0" aria-labelledby="tab-search" hidden="until-found">
+            <div class="panel">
+              <form id="search-form" class="actions" role="search">
+                <label class="field"><span data-icon="search"></span><input type="search" id="query" aria-label="Tên mod hoặc tính năng" placeholder="Tên mod hoặc tính năng, ví dụ: HDR, FOV, 32:9" required></label>
+                <button type="submit" class="primary">Tìm trên GitHub + Nexus</button>
+              </form>
+              <p id="search-status" class="muted" role="status"></p>
+              <div id="results" class="group-surface"></div>
+            </div>
+          </section>
+          <section id="system" role="tabpanel" tabindex="0" aria-labelledby="tab-system" hidden="until-found">
+            <div class="panel">
+              <h2 id="slots-title">Khe DLL</h2>
+              <div id="slot-strip" class="slot-strip" aria-label="Tổng quan 10 khe DLL"></div>
+              <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="slots-title">
+                <table class="slots">
+                  <thead><tr><th scope="col">Khe DLL</th><th scope="col">Trạng thái</th><th scope="col">Đơn vị sử dụng</th><th scope="col">Dung lượng</th><th scope="col">Ghi chú</th></tr></thead>
+                  <tbody id="slot-rows"></tbody>
+                </table>
+              </div>
+              <div id="metadata"></div>
+            </div>
+          </section>
+          <section id="installed" role="tabpanel" tabindex="0" aria-labelledby="tab-installed" hidden="until-found">
+            <div class="panel">
+              <h2>Mod đã cài</h2>
+              <div id="mods" class="group-surface"></div>
+              <section id="manifest">
+                <h2 id="files-title">Tệp do ModForge quản lý</h2>
+                <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="files-title">
+                  <table class="files">
+                    <thead><tr><th scope="col">Tệp</th><th scope="col">Mod</th><th scope="col">Thay đổi</th><th scope="col">SHA-256</th></tr></thead>
+                    <tbody id="file-rows"></tbody>
+                  </table>
+                </div>
+              </section>
+              <h2>Bản sao lưu Save</h2>
+              <div id="snapshots" class="group-surface"></div>
+              <div class="line inbox-heading"><h2>Hộp thư tệp tải về</h2><button type="button" id="refresh-inbox"><span data-icon="scan"></span>Làm mới</button></div>
+              <p class="muted">Tệp trong <code>_MOD_VAULT\inbox</code> và <code>Downloads</code> trong 7 ngày qua.</p>
+              <div id="inbox" class="group-surface"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <header class="toolbar" aria-label="Thanh trạng thái và điều khiển">
+    <div class="brand"><img class="brand-icon-sm" src="/icon-192.png" alt="" width="16" height="16">ModForge</div>
+    <div class="indicators" aria-label="Trạng thái hệ thống">
+      <span class="pill" id="gpu">Đang đọc GPU…</span>
+      <span class="pill" id="ghd">Đang kiểm tra ghd…</span>
+      <span class="pill" id="nexus">Nexus</span>
+      <span class="pill" id="ai-pill">AI</span>
+    </div>
+    <div class="actions utilities">
+      <button id="rescan" type="button" data-write aria-label="Quét lại D:\Games" title="Quét lại D:\Games"><span data-icon="scan"></span><span>Quét lại</span></button>
+      <button id="settings" type="button" aria-label="Cài đặt Nexus" title="Cài đặt Nexus"><span data-icon="settings"></span><span>Cài đặt</span></button>
+      <button id="theme" type="button" class="icon-button" aria-label="Chuyển sang giao diện sáng"><span data-icon="sun"></span></button>
+      <button id="quit" type="button" data-write aria-label="Thoát" title="Thoát ModForge"><span data-icon="power"></span><span>Thoát</span></button>
+    </div>
+  </header>
+  <dialog id="drawer" aria-labelledby="library-title"></dialog>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-message"></p>
+    <form method="dialog" class="actions">
+      <button value="cancel" autofocus>Hủy</button>
+      <button id="confirm-action" value="confirm"></button>
+    </form>
+  </dialog>
+  <dialog id="install-dialog" class="install-dialog" aria-labelledby="install-title">
+    <div class="line">
+      <h2 id="install-title">Cài mod trực tiếp</h2>
+      <button type="button" id="close-install" class="icon-button" aria-label="Đóng hộp thoại cài mod"><span data-icon="close"></span></button>
+    </div>
+    <p id="install-subtitle" class="muted"></p>
+    <div id="install-body" class="install-body"></div>
+    <p role="status" id="install-status" class="muted"></p>
+    <div class="actions" id="install-actions"></div>
+  </dialog>
+  <dialog id="ai-dialog" class="ai-dialog" aria-labelledby="ai-title">
+    <div class="line">
+      <h2 id="ai-title">Trợ lý AI ModForge</h2>
+      <button type="button" id="close-ai" class="icon-button" aria-label="Đóng Trợ lý AI"><span data-icon="close"></span></button>
+    </div>
+    <p id="ai-subtitle" class="muted"></p>
+    <div class="ai-modes">
+      <button type="button" id="ai-mode-advise" class="ai-mode-btn" aria-pressed="true"><span data-icon="spark"></span>Tư vấn &amp; chọn mod</button>
+      <button type="button" id="ai-mode-diagnose" class="ai-mode-btn" aria-pressed="false"><span data-icon="warn"></span>Chẩn đoán lỗi / Crash</button>
+    </div>
+    <div id="ai-quick" class="ai-quick"></div>
+    <form id="ai-form" class="ai-form">
+      <textarea id="ai-input" rows="3" placeholder="Hỏi AI về combo mod an toàn, tối ưu hình ảnh, hoặc dán mã lỗi/mô tả crash…" required></textarea>
+      <div class="line">
+        <label id="ai-logs-wrap" class="adult-toggle" hidden><input type="checkbox" id="ai-include-logs" checked><span>Tự đính kèm log game (ReShade / crash)</span></label>
+        <button type="submit" id="ai-submit" class="primary"><span data-icon="spark"></span>Gửi Trợ lý AI</button>
+      </div>
+    </form>
+    <div id="ai-output" class="ai-output" aria-live="polite"></div>
+    <div id="ai-footer" class="actions"></div>
+  </dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <h2 id="settings-title">Cài đặt ModForge, Nexus &amp; AI</h2>
+    <form id="settings-form">
+      <label for="api-key">Khóa API Nexus (không bắt buộc)</label>
+      <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Để trống để giữ nguyên">
+      <p class="muted">Khóa chỉ lưu trên máy này. Với Nexus Free, bạn tải trực tiếp trong cửa sổ tích hợp.</p>
+      <label id="clear-label" hidden><input type="checkbox" id="clear-key"> Xóa khóa Nexus đã lưu</label>
+      <div class="settings-divider"></div>
+      <label for="llm-url">Địa chỉ API Trợ lý AI (chuẩn OpenAI-compatible)</label>
+      <input id="llm-url" type="url" autocomplete="off" spellcheck="false" placeholder="VD: http://127.0.0.1:18090/v1 hoặc http://127.0.0.1:11434/v1">
+      <label for="llm-model">Tên Model LLM (để trống để tự nhận)</label>
+      <input id="llm-model" type="text" autocomplete="off" spellcheck="false" placeholder="VD: qwen4-35b-a3b, llama3.1, gpt-4o-mini">
+      <label for="llm-key">Khóa API LLM (bỏ trống nếu dùng LLM chạy nội bộ)</label>
+      <input id="llm-key" type="password" autocomplete="off" spellcheck="false" placeholder="Để trống để giữ nguyên">
+      <label id="clear-llm-label" hidden><input type="checkbox" id="clear-llm-key"> Xóa khóa LLM đã lưu</label>
+      <div class="line">
+        <button type="button" id="test-llm"><span data-icon="spark"></span>Kiểm tra kết nối AI</button>
+        <span id="llm-test-status" class="muted"></span>
+      </div>
+      <div class="settings-divider"></div>
+      <label for="scheme">Giao diện</label>
+      <select id="scheme"><option value="dark">Tối</option><option value="light">Sáng</option></select>
+      <p role="status" id="settings-error" class="block"></p>
+      <div class="actions"><button type="button" id="cancel-settings">Hủy</button><button class="primary" type="submit">Lưu cài đặt</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
