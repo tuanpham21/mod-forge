@@ -294,7 +294,3 @@ export function createLlmAdapter(rawConfig = {}) {
 export async function checkLlmStatus(config = {}) {
   return createLlmAdapter(config).checkHealth();
 }
-
-export async function chatCompletion({ provider, baseUrl, model, apiKey, messages, maxTokens, temperature, signal } = {}) {
-  return createLlmAdapter({ provider, baseUrl, model, apiKey }).complete({ messages, maxTokens, temperature, signal });
-}

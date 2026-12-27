@@ -1444,4 +1444,7 @@ async function refreshInbox() {
 }
 byId('refresh-inbox').onclick = refreshInbox;
 applyTheme(root.dataset.theme);
-write(async () => { await loadGames(); await loadHealth(); });
+// First paint: the library renders immediately; health (LLM probe ≤2.5s + tasklist.exe) patches asynchronously.
+// loadHealth is safe to overlap: it only assigns `health`, re-renders pills, and applies the saved theme.
+write(async () => { await loadGames(); });
+loadHealth();

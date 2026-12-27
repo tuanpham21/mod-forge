@@ -23,7 +23,6 @@
   arch: "x64" | "x86",
   renderExeRel: "u4.exe",               // primary render exe relative to game folder
   additionalRenderExes: ["tll.exe"],
-  hubLaunch: "u4.exe / tll.exe",
   nexusDomain: "unchartedlegacyofthievescollection", // null if none
   drsProfile: "UNCHARTED: Legacy of Thieves Collection",
   savePaths: [                          // template roots: {GAME}, {DOCS}, {LOCALAPPDATA}, {APPDATA}, {USERPROFILE}
@@ -62,11 +61,9 @@
     targetSubdir: "",                   // relative to game dir (e.g. "TheCallistoProtocol\\Binaries\\Win64")
     proxySlot: "dxgi.dll" | "d3d12.dll" | "d3d9.dll" | "dwmapi.dll" | "version.dll" | "dsound.dll" | null,
     requiredArch: "x64" | "x86" | "any",
-    requiredApi: "DX12" | "DX11" | "DX9" | "any",
     allowedOnKernelDriver: true | false, // false if blocked on Randgrid.sys / brynhildr.sys titles
     excludeFiles: [],                   // optional filenames not to overwrite
-    configEdits: [],                    // for config-tweak recipes: [{ fileRel, key, value, format }]
-    expectedFilesHint: []               // e.g. ["*.addon64"] or ["dxgi.dll"] for inbox matching
+    configEdits: []                     // for config-tweak recipes: [{ fileRel, key, value, format }]
   },
   skipReasonVi: null                    // populated when tier === "skip"
 }
