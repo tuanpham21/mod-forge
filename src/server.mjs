@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import { execFile } from "node:child_process";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
 import { GAME_GROUPS, GAME_CATALOG, getCatalogById, getRecipeById } from "./data/catalog.mjs";
@@ -27,6 +28,7 @@ import {
 } from "./core/ai/mod-advisor.mjs";
 import { getGhdStatus, downloadViaGhd, safeExtractArchive } from "./core/ghd.mjs";
 import { inspectBinarySafety } from "./core/security.mjs";
+import { readStudioFleet, runStudioAction, resolveStudioImagePath, sanitizeError, StudioError } from "./core/studio.mjs";
 import {
   getVaultPaths,
   readSettings,
@@ -222,6 +224,7 @@ function verifyLocalRequestGuard(req) {
 export function createAppServer(options = {}) {
   const overrides = options.overrides || {};
   let cachedScan = null;
+  let studioBusy = false;
 
   async function ensureScan(force = false) {
     if (!cachedScan || force) {
@@ -234,10 +237,17 @@ export function createAppServer(options = {}) {
   }
 
   async function hydrateGameRecord(catalogEntry, liveScan) {
-    const [manifest, saveBackups] = await Promise.all([
-      readGameManifest(catalogEntry.id, overrides),
-      listSaveBackups(catalogEntry.id, overrides),
-    ]);
+    // Only the library view may fall back. Deploy and rollback still read the original manifest strictly.
+    let manifest;
+    try {
+      manifest = await readGameManifest(catalogEntry.id, overrides);
+    } catch (err) {
+      manifest = {
+        schema: 1, gameId: catalogEntry.id, installedMods: [], revision: 0, createdDirs: [],
+        manifestError: sanitizeError(err.message),
+      };
+    }
+    const saveBackups = await listSaveBackups(catalogEntry.id, overrides);
     const slots = computeSlotMap(catalogEntry, liveScan, manifest);
     const recipeStatuses = {};
     for (const recipe of catalogEntry.recipes) {
@@ -288,6 +298,47 @@ export function createAppServer(options = {}) {
           return;
         }
         await serveStatic(res, pathname);
+        return;
+      }
+
+      if (method === "GET" && pathname === "/api/studio/fleet") {
+        const data = await readStudioFleet(getVaultPaths(overrides));
+        return sendJson(res, 200, { ok: true, ...data });
+      }
+
+      if (method === "POST" && pathname === "/api/studio/action") {
+        // Also require JSON for chunked requests without Content-Length.
+        if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") {
+          throw new StudioError(415, "Yêu cầu Content-Type: application/json.");
+        }
+        const body = await readJsonBody(req, 8192).catch(() => null);
+        if (!body || typeof body !== "object" || Array.isArray(body)) throw new StudioError(400, "Nội dung JSON không hợp lệ.");
+        if (studioBusy) throw new StudioError(409, "PC Studio đang chạy. Vui lòng chờ.");
+        const { action, gameId, layers, preset, dryRun } = body;
+        studioBusy = true;
+        try {
+          const data = await runStudioAction({
+            ...getVaultPaths(overrides), action, gameId, layers, preset, dryRun, execFileFn: options.studioExecFileFn,
+          });
+          if (!dryRun && ["apply", "revert", "verify"].includes(action)) cachedScan = null;
+          if (data.ok === false) return sendJson(res, 422, data);
+          return sendJson(res, 200, { ok: true, ...data });
+        } finally {
+          studioBusy = false;
+        }
+      }
+
+      if (method === "GET" && pathname === "/api/studio/image") {
+        const { vaultRoot } = getVaultPaths(overrides);
+        const file = await resolveStudioImagePath({ vaultRoot, relPath: urlObj.searchParams.get("path") });
+        const image = await fs.open(file, "r").catch(() => { throw new StudioError(404, "Không mở được ảnh so sánh."); });
+        res.writeHead(200, {
+          "Content-Type": MIME_TYPES[path.extname(file).toLowerCase()],
+          "X-Content-Type-Options": "nosniff",
+          "Cross-Origin-Resource-Policy": "same-origin",
+          "Cache-Control": "no-store",
+        });
+        await pipeline(image.createReadStream(), res);
         return;
       }
 
@@ -1091,7 +1142,8 @@ export function createAppServer(options = {}) {
 
       sendJson(res, 404, { ok: false, error: "API route not found" });
     } catch (err) {
-      sendJson(res, 500, { ok: false, error: err?.message || String(err) });
+      if (res.headersSent) return res.destroy();
+      sendJson(res, err instanceof StudioError ? err.status : 500, { ok: false, error: err?.message || String(err) });
     }
   });
 

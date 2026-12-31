@@ -489,6 +489,45 @@ tr:hover td { background: var(--hover); }
 .utilities > button.icon-button { width: 1.75rem; padding: 0; }
 .utilities > button:enabled:hover { background: var(--hover); color: var(--ink); border-color: transparent; }
 
+/* PC Studio: a single fleet list, with the library selection pinned first. */
+.studio-panel, .studio-card {
+  display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: .9rem;
+}
+.studio-header h2 { font-size: var(--large); margin: 0; }
+.studio-header .muted { margin-block-start: .2rem; font-size: var(--small); }
+.studio-header { gap: .8rem; }
+#studio-hardware:empty, .studio-metrics:empty { display: none; }
+#studio-hardware .pill, .studio-layers .pill { color: var(--ink-soft); border-radius: .4rem; padding: .27rem .58rem; font-size: var(--small); }
+#studio-hardware .pill.warn, #studio-status { color: var(--warn); }
+#studio-hardware .pill.safe { color: var(--safe); }
+.studio-tools { gap: .7rem; padding-block-start: .9rem; border-block-start: 1px solid var(--border); }
+#studio-summary { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; font-size: .8rem; color: var(--ink-soft); }
+#studio-summary strong { margin-inline-end: .12rem; font-size: var(--section); }
+.studio-switch { display: flex; gap: .35rem; }
+.studio-switch button { border-radius: 99px; font-size: .8rem; color: var(--muted); background: transparent; border-color: transparent; }
+.studio-switch button[aria-pressed="true"] { background: var(--selected); border-color: var(--control); color: var(--ink); }
+.studio-card { padding: 1rem 1.2rem; gap: .6rem; }
+.studio-card + .studio-card { border-block-start: 1px solid var(--border); }
+.studio-card[aria-current] { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+.studio-card .actions { margin-block-start: .25rem; }
+.studio-card button[aria-haspopup] { margin-inline-start: auto; }
+.studio-metrics { display: flex; flex-wrap: wrap; gap: .6rem 2rem; font-size: var(--small); }
+.studio-metrics dd { font-weight: 600; font-size: .84rem; }
+#studio-dialog { width: min(96vw, 100rem); padding: 1rem; }
+#studio-dialog h2 { flex: 1; }
+#studio-image { min-height: 0; background: var(--surface-recessed); }
+#studio-image img { display: block; width: 100%; max-height: 64dvh; object-fit: contain; }
+@media (width < 640px) {
+  .studio-header .actions, .studio-switch { width: 100%; }
+  .studio-header button, .studio-switch button { flex: 1; padding-inline: .35rem; font-size: var(--small); }
+  .studio-card { padding: .9rem; }
+  .studio-card .actions, .studio-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+  .studio-card .actions button { padding-inline: .25rem; font-size: var(--small); margin: 0; }
+  .studio-card .actions button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  #studio-summary { gap: .35rem .65rem; font-size: var(--small); }
+  #studio-dialog { padding: .75rem; }
+}
+
 /* Native Dialogs & Toast */
 dialog {
   background: var(--surface); color: var(--ink); width: min(29rem, 92vw); max-height: 90dvh;

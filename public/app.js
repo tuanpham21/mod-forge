@@ -96,7 +96,9 @@ async function api(path, body, signal) {
     throw new Error('Mất kết nối với ModForge. Hãy kiểm tra ứng dụng trên máy.');
   }
   const result = await response.json().catch(() => null);
-  if (!response.ok || !result?.ok) throw new Error(result?.messageVi || result?.error || `Phản hồi không hợp lệ (HTTP ${response.status}).`);
+  if (!response.ok || !result?.ok) {
+    throw new Error(result?.messageVi || result?.error || `Phản hồi không hợp lệ (HTTP ${response.status}).`, { cause: result });
+  }
   return result;
 }
 function confirmAction(title, message, action, danger = true) {
@@ -368,6 +370,11 @@ function renderRail() {
   }
   if (!games.length) list.append(muted(query ? 'Không có game phù hợp. Hãy thử tên khác.' : 'Chưa có game trong thư viện.'));
 }
+// Register the on-demand Studio panel before binding the shared tab navigation.
+const studioTab = byId('tab-studio');
+studioTab.setAttribute('role', 'tab');
+byId('studio').setAttribute('role', 'tabpanel');
+studioTab.hidden = false;
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 function activate(tab, focus = false) {
   for (const item of tabs) {
@@ -381,6 +388,7 @@ function activate(tab, focus = false) {
   if (focus) tab.focus({ preventScroll: true });
   tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   if (tab.id === 'tab-installed' && !inboxFiles && !inboxRequest) refreshInbox();
+  if (tab === studioTab) refreshStudio();
 }
 tabs.forEach((tab, index) => {
   tab.onclick = () => activate(tab, false);
@@ -430,6 +438,7 @@ function renderGame() {
 function selectGame(game) {
   const switched = game.catalog.id !== active?.catalog.id;
   if (switched) {
+    studioTier = 0;
     searchRequest?.abort();
     browseRequest?.abort();
     clearTimeout(browseTimer);
@@ -443,6 +452,7 @@ function selectGame(game) {
   }
   active = game;
   renderGame();
+  if (switched && studioData) renderStudioGames();
   if (switched) loadBrowseCatalog(false);
 }
 async function loadGames(rescan = false) {
@@ -1343,8 +1353,8 @@ function renderInstalled() {
   byId('manifest').hidden = !rows.length;
   byId('file-rows').replaceChildren(...rows);
   const snapshots = byId('snapshots');
-  const rootPath = health.savesBackupRoot || 'D:\\Games\\_SAVES_BACKUP';
-  snapshots.replaceChildren(el('div', 'row', el('span', 'muted', code(`${rootPath}\\${game.catalog.id}`))));
+  snapshots.replaceChildren();
+  if (health.savesBackupRoot) snapshots.append(el('div', 'row', el('span', 'muted', code(`${health.savesBackupRoot}\\${game.catalog.id}`))));
   if (!game.saveBackups.length) snapshots.append(muted('Chưa có bản sao lưu. Chọn “Sao lưu Save” để tạo bản đầu tiên.'));
   for (const snapshot of game.saveBackups) {
     snapshots.append(el('div', 'row', date(snapshot.timestampUtc, true), `${count(snapshot.totalFiles)} tệp`, bytes(snapshot.totalBytes)));
@@ -1443,6 +1453,191 @@ async function refreshInbox() {
   }
 }
 byId('refresh-inbox').onclick = refreshInbox;
+
+// Catalog IDs select the focused card; commands always use the fleet ID.
+let studioData, studioBusy = false, studioTier = 0;
+const studioVerdicts = new Map([
+  ['VERIFIED_UPGRADED', ['Đã nâng chuẩn', 'safe']],
+  ['PENDING_LIVE', ['Đang chờ live', 'warn']],
+  ['AUTO_REVERTED', ['Đã hoàn tác', 'installed']],
+  ['INFRA_BLOCKED', ['Hạ tầng bị chặn', 'block']],
+]);
+const studioActions = { scan: 'Quét đội hình', 'nvdrs-probe': 'Kiểm tra NVDRS', apply: 'Nâng chuẩn', revert: 'Hoàn tác', verify: 'Kiểm tra' };
+const studioStatus = byId('studio-status');
+const studioScan = byId('studio-scan');
+const studioProbe = byId('studio-probe');
+studioScan.onclick = () => studioAction('scan');
+studioProbe.onclick = () => studioAction('nvdrs-probe');
+const tierButtons = byId('studio-filters').querySelectorAll('button');
+for (const btn of tierButtons) btn.onclick = () => {
+  studioTier = Number(btn.dataset.tier);
+  renderStudioGames();
+};
+
+function studioComparison(game) {
+  const dialog = byId('studio-dialog');
+  const viewer = byId('studio-image');
+  const status = byId('studio-image-status');
+  const full = byId('studio-full');
+  const crop = byId('studio-crop');
+  byId('studio-image-title').textContent = game.title;
+  full.disabled = !game.compare_full_rel;
+  crop.disabled = !game.compare_crop_rel;
+  function show(detail) {
+    full.setAttribute('aria-pressed', String(!detail));
+    crop.setAttribute('aria-pressed', String(detail));
+    const image = el('img');
+    image.alt = `${game.title} · ${detail ? crop.textContent : full.textContent}`;
+    status.textContent = 'Đang tải ảnh…';
+    image.onload = () => { if (image.isConnected) status.textContent = ''; };
+    image.onerror = () => {
+      if (!image.isConnected) return;
+      image.remove();
+      status.textContent = 'Không mở được ảnh. Hãy kiểm tra lại dữ liệu so sánh.';
+    };
+    viewer.replaceChildren(image);
+    image.src = `/api/studio/image?${new URLSearchParams({ path: detail ? game.compare_crop_rel : game.compare_full_rel })}`;
+  }
+  full.onclick = () => show(false);
+  crop.onclick = () => show(true);
+  dialog.onclose = () => viewer.replaceChildren();
+  dialog.showModal();
+  show(full.disabled);
+}
+
+function studioMetrics(metrics = {}) {
+  const list = el('dl', 'studio-metrics');
+  for (const [label, before, after, unit] of [
+    ['1% Low', 'fps_1pct_low_before', 'fps_1pct_low_after', ' fps'],
+    ['P99', 'frametime_p99_ms_before', 'frametime_p99_ms_after', ' ms'],
+    ['p10', 'vanilla_p10', 'mod_p10', ''],
+    ['white_clip', 'vanilla_white_clip_pct', 'mod_white_clip_pct', '%'],
+  ]) {
+    const values = [metrics?.[before], metrics?.[after]];
+    if (!values.some(Number.isFinite)) continue;
+    const pair = values.map(v => Number.isFinite(v) ? count(v) : '—').join(' → ');
+    list.append(el('div', '', el('dt', '', label), el('dd', '', pair + unit)));
+  }
+  return list;
+}
+
+function studioCard(game, focused) {
+  const [label, tone] = studioVerdicts.get(game.live_verdict) ?? [game.live_verdict || 'Chưa kiểm tra', ''];
+  const verdict = pill(label, tone);
+  verdict.title = game.live_verdict || label;
+  const display = game.target_display === 'G91SD' ? 'G91SD 32:9' :
+    game.target_display === 'LG' ? 'LG 4K' : game.target_display || 'Chưa rõ màn hình';
+  const heading = el('div', 'badges', focused && pill('Đang chọn', 'installed'),
+    el('h3', '', game.title), game.tier && pill(`Tầng ${game.tier}`), pill(display));
+  const version = v => v?.replace(/^(\d+\.\d+\.\d+)\.0$/, '$1') || '—';
+  const dlss = game.dlss_version_current || game.dlss_version_baseline
+    ? `${version(game.dlss_version_baseline)} → ${version(game.dlss_version_current)}` : 'Chưa có';
+  const hdr = game.renodx_verified ? 'Đã xác minh' : game.renodx_installed ? 'Đã cài' : 'Chưa cài';
+  const layers = el('div', 'badges studio-layers', pill(`DLSS · ${dlss}`), pill(`RenoDX HDR · ${hdr}`));
+  if (game.framegen_3090_supported) {
+    layers.append(pill(`Frame Gen 3090 · ${game.framegen_3090_installed ? game.framegen_3090_mode || 'Đã cài' : 'Chưa cài'}`));
+  }
+  const controls = el('div', 'actions');
+  for (const action of ['apply', 'revert', 'verify']) {
+    const btn = mutation(studioActions[action], action === 'revert' ? 'undo' : null, () => studioAction(action, game),
+      action === 'apply' && focused ? 'primary' : '');
+    const noBackup = action === 'revert' && !game.has_backup;
+    if (noBackup) btn.title = 'Chưa có bản sao lưu để hoàn tác.';
+    btn.toggleAttribute('data-unavailable', !studioData.toolPresent || noBackup);
+    controls.append(btn);
+  }
+  if (game.compare_full_rel || game.compare_crop_rel) {
+    const compare = button('Xem ảnh Gốc | Mod', 'monitor', () => studioComparison(game));
+    compare.setAttribute('aria-haspopup', 'dialog');
+    controls.append(compare);
+  }
+  const card = el('article', 'studio-card', el('div', 'line', heading, verdict), layers, studioMetrics(game.metrics), controls);
+  if (focused) card.setAttribute('aria-current', 'true');
+  return card;
+}
+
+function renderStudioGames() {
+  const games = studioData.fleet?.games ?? [];
+  const selected = games.find(g => (g.modforge_id || g.game_id) === active?.catalog.id);
+  const visible = games.filter(g => !studioTier || g.tier === studioTier);
+  for (const btn of tierButtons) btn.setAttribute('aria-pressed', String(Number(btn.dataset.tier) === studioTier));
+  const list = byId('studio-games');
+  list.replaceChildren();
+  if (visible.includes(selected)) list.append(studioCard(selected, true));
+  for (const game of visible) if (game !== selected) list.append(studioCard(game, false));
+  if (games.length && !visible.length) list.append(muted('Không có game ở tầng này. Chọn “Tất cả” để xem đội hình.'));
+  syncLocks();
+}
+
+function studioNvdrsStatus(nvdrs) {
+  if (nvdrs?.probe_rc?.save_rc == null || nvdrs.user_writable == null) {
+    return ['NVDRS · Chưa xác minh quyền lưu', 'warn'];
+  }
+  return nvdrs.user_writable ? ['NVDRS · Ghi được', 'safe'] : ['NVDRS · Chỉ đọc', 'warn'];
+}
+
+function renderStudio(data) {
+  studioData = data;
+  const { fleet, toolPresent, error } = data;
+  const games = fleet?.games ?? [];
+  for (const btn of [studioScan, studioProbe]) btn.toggleAttribute('data-unavailable', !toolPresent);
+  byId('studio-count').textContent = games.length;
+  byId('studio-updated').textContent = fleet?.generated_utc ? `Cập nhật ${date(fleet.generated_utc, true)}` : '';
+  const hardware = byId('studio-hardware');
+  hardware.replaceChildren();
+  if (fleet) {
+    const donor = fleet.donor_dlss;
+    hardware.append(pill(`${fleet.host_gpu || 'Chưa rõ GPU'} · Driver ${fleet.driver_version || '—'}`),
+      pill(`DLSS ${donor?.version || '—'} · NVIDIA ${donor?.authenticode || 'Chưa xác minh'}`),
+      pill(...studioNvdrsStatus(fleet.nvdrs)));
+  }
+  studioStatus.textContent = error || (!toolPresent ? 'Thiếu tools/pc_fleet_uplift.py trong kho ModForge. Các thao tác đang tắt.' : '');
+  byId('studio-empty').hidden = games.length > 0;
+  byId('studio-tools').hidden = !games.length;
+  const summary = byId('studio-summary');
+  summary.replaceChildren();
+  for (const [key, [label, tone]] of studioVerdicts) {
+    const total = games.filter(g => g.live_verdict === key).length;
+    if (key !== 'INFRA_BLOCKED' || total) summary.append(el('span', '', el('strong', tone, total), ` ${label}`));
+  }
+  renderStudioGames();
+}
+
+async function refreshStudio() {
+  if (studioBusy) return;
+  studioBusy = true;
+  studioStatus.textContent = 'Đang đọc đội hình…';
+  try { renderStudio(await api('/api/studio/fleet')); }
+  catch (error) { renderStudio({ fleet: null, toolPresent: false, error: error.message }); }
+  finally { studioBusy = false; }
+}
+
+function studioAction(action, game) {
+  if (studioBusy) return;
+  return write(async () => {
+    studioBusy = true;
+    const label = [studioActions[action], game?.title].filter(Boolean).join(' · ');
+    studioStatus.textContent = `${label}…`;
+    try {
+      const body = { action, gameId: game?.game_id };
+      if (action === 'apply') {
+        const layers = (game.layers_supported || []).filter(layer => layer !== 'nvdrs' && layer !== 'all');
+        body.layers = layers.length ? layers : ['dlss'];
+        body.preset = 'recommended';
+      }
+      const { result, fleet } = await api('/api/studio/action', body);
+      renderStudio({ fleet, toolPresent: true });
+      if (action === 'nvdrs-probe') {
+        const probe = result.nvdrs ?? (result.user_writable != null ? result : fleet?.nvdrs);
+        toast(...studioNvdrsStatus(probe));
+      } else toast(result.messageVi || `${label}: đã chạy xong.`);
+    } catch (error) {
+      if (error.cause?.fleet) renderStudio({ fleet: error.cause.fleet, toolPresent: true });
+      studioStatus.textContent = `${error.message} Hãy quét lại đội hình trước khi thử lại.`;
+    } finally { studioBusy = false; }
+  });
+}
+
 applyTheme(root.dataset.theme);
 // First paint: the library renders immediately; health (LLM probe ≤2.5s + tasklist.exe) patches asynchronously.
 // loadHealth is safe to overlap: it only assigns `health`, re-renders pills, and applies the saved theme.

@@ -92,6 +92,7 @@
             <button type="button" role="tab" id="tab-search" aria-controls="search" aria-selected="false" tabindex="-1"><span data-icon="search"></span>Tìm Đa Nguồn</button>
             <button type="button" role="tab" id="tab-system" aria-controls="system" aria-selected="false" tabindex="-1"><span data-icon="chip"></span>Khe DLL &amp; Hệ Thống</button>
             <button type="button" role="tab" id="tab-installed" aria-controls="installed" aria-selected="false" tabindex="-1"><span data-icon="inbox"></span>Đã Cài, Save &amp; Hộp thư</button>
+            <button type="button" id="tab-studio" aria-controls="studio" aria-selected="false" tabindex="-1" hidden><span data-icon="monitor"></span>PC Studio &amp; QA</button>
           </div>
         </div>
         <div class="content-shell">
@@ -168,6 +169,31 @@
               <div id="inbox" class="group-surface"></div>
             </div>
           </section>
+          <section id="studio" tabindex="0" aria-labelledby="tab-studio" hidden="until-found">
+            <div class="panel studio-panel">
+              <div class="line studio-header">
+                <div><h2>Đội hình PC <span class="count" id="studio-count"></span></h2><p class="muted" id="studio-updated"></p></div>
+                <div class="actions">
+                  <button type="button" id="studio-scan" class="primary" data-write data-unavailable disabled><span data-icon="scan"></span>Quét đội hình</button>
+                  <button type="button" id="studio-probe" data-write data-unavailable disabled><span data-icon="chip"></span>Kiểm tra NVDRS</button>
+                </div>
+              </div>
+              <div class="badges" id="studio-hardware"></div>
+              <p id="studio-status" role="status" aria-live="polite"></p>
+              <div id="studio-empty" class="group-surface" hidden>
+                <p class="muted">Chưa có dữ liệu đội hình. Sau khi có công cụ, chọn “Quét đội hình” hoặc chạy <code>python -B -X utf8 tools/pc_fleet_uplift.py --mode scan</code> từ thư mục gốc của kho rồi mở lại tab.</p>
+              </div>
+              <div class="line studio-tools" id="studio-tools" hidden>
+                <div id="studio-summary"></div>
+                <div class="studio-switch" role="group" aria-label="Lọc đội hình theo tầng" id="studio-filters">
+                  <button type="button" data-tier="0" aria-pressed="true">Tất cả</button>
+                  <button type="button" data-tier="1" aria-pressed="false">Tầng 1</button>
+                  <button type="button" data-tier="2" aria-pressed="false">Tầng 2</button>
+                </div>
+              </div>
+              <div id="studio-games" class="group-surface"></div>
+            </div>
+          </section>
         </div>
       </div>
     </main>
@@ -181,13 +207,25 @@
       <span class="pill" id="ai-pill">AI</span>
     </div>
     <div class="actions utilities">
-      <button id="rescan" type="button" data-write aria-label="Quét lại D:\Games" title="Quét lại D:\Games"><span data-icon="scan"></span><span>Quét lại</span></button>
+      <button id="rescan" type="button" data-write aria-label="Quét lại thư viện game" title="Quét lại thư viện game"><span data-icon="scan"></span><span>Quét lại</span></button>
       <button id="settings" type="button" aria-label="Cài đặt Nexus" title="Cài đặt Nexus"><span data-icon="settings"></span><span>Cài đặt</span></button>
       <button id="theme" type="button" class="icon-button" aria-label="Chuyển sang giao diện sáng"><span data-icon="sun"></span></button>
       <button id="quit" type="button" data-write aria-label="Thoát" title="Thoát ModForge"><span data-icon="power"></span><span>Thoát</span></button>
     </div>
   </header>
   <dialog id="drawer" aria-labelledby="library-title"></dialog>
+  <dialog id="studio-dialog" aria-labelledby="studio-image-title">
+    <div class="line">
+      <h2 id="studio-image-title"></h2>
+      <form method="dialog"><button class="icon-button" aria-label="Đóng ảnh so sánh" autofocus><span data-icon="close"></span></button></form>
+    </div>
+    <div class="studio-switch" role="group" aria-label="Chế độ so sánh">
+      <button type="button" id="studio-full">Toàn khung (Gốc | Mod)</button>
+      <button type="button" id="studio-crop">Zoom 200% chi tiết</button>
+    </div>
+    <p id="studio-image-status" role="status"></p>
+    <div id="studio-image"></div>
+  </dialog>
   <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <h2 id="confirm-title"></h2>
     <p id="confirm-message"></p>
